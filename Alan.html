@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cube Arena｜魔方競技場</title>
+
+<style>
+/* ===== 魔方主題色 ===== */
+:root{
+  --w:#f8f8f8;
+  --y:#ffd500;
+  --r:#e53935;
+  --b:#1e88e5;
+  --g:#43a047;
+  --o:#fb8c00;
+  --bg:#0f0f0f;
+  --panel:#171717;
+}
+
+body{
+  margin:0;
+  background:var(--bg);
+  color:#eee;
+  font-family:"SF Mono","Menlo",monospace;
+}
+
+/* ===== Header ===== */
+header{
+  background:#000;
+  padding:12px;
+  text-align:center;
+  border-bottom:4px solid var(--g);
+}
+header h1{
+  margin:0;
+  font-size:22px;
+  letter-spacing:2px;
+}
+
+/* ===== Layout ===== */
+#container{
+  max-width:1200px;
+  margin:auto;
+  padding:16px;
+}
+
+/* ===== 魔方卡片 ===== */
+.card{
+  background:var(--panel);
+  border:2px solid #222;
+  border-left:8px solid var(--g);
+  padding:12px;
+  margin-bottom:12px;
+}
+
+/* ===== Timer ===== */
+#timer{
+  font-size:72px;
+  text-align:center;
+  letter-spacing:3px;
+}
+#inspection{
+  display:none;
+  text-align:center;
+  color:var(--y);
+  font-size:24px;
+}
+
+/* ===== Buttons ===== */
+.controls button{
+  background:#000;
+  color:#fff;
+  border:2px solid #333;
+  padding:10px 14px;
+  margin:4px;
+  font-size:14px;
+}
+.controls button:hover{
+  border-color:var(--g);
+}
+
+/* ===== Metrics ===== */
+.metrics{
+  display:flex;
+  gap:12px;
+}
+.metric{
+  flex:1;
+  text-align:center;
+  border-left:6px solid var(--b);
+}
+.metric span{
+  display:block;
+  font-size:22px;
+}
+
+/* ===== Search / Player ===== */
+input{
+  width:100%;
+  padding:10px;
+  background:#000;
+  border:2px solid #333;
+  color:#fff;
+  font-size:14px;
+}
+iframe{
+  width:100%;
+  border:0;
+  margin-top:10px;
+}
+#baidu{
+  height:30vh;
+}
+#player{
+  height:20vh;
+  transition:height .3s;
+}
+#player.big{
+  height:70vh;
+}
+
+/* ===== AI ===== */
+#ai{
+  border-left:8px solid var(--o);
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>🧩 CUBE ARENA</h1>
+</header>
+
+<div id="container">
+
+<!-- Inspection -->
+<div id="inspection">Inspection: <span id="insp">15</span></div>
+
+<!-- Timer -->
+<div class="card">
+  <div id="timer">0.00</div>
+  <div class="controls" style="text-align:center">
+    <button onclick="inspection()">INSPECTION</button>
+    <button onclick="startStop()">SOLVE</button>
+    <button onclick="reset()">SCRAMBLE</button>
+  </div>
+</div>
+
+<!-- Metrics -->
+<div class="metrics">
+  <div class="card metric">Time<span id="time">0.00</span></div>
+  <div class="card metric">Turns<span id="moves">0</span></div>
+  <div class="card metric">TPS<span id="tps">0.00</span></div>
+</div>
+
+<!-- 百度搜尋 -->
+<div class="card">
+  <strong>🔍 Cube Search (Baidu)</strong>
+  <input id="kw" placeholder="搜尋魔方教學">
+  <button onclick="search()">SEARCH</button>
+  <iframe id="baidu"></iframe>
+</div>
+
+<!-- B站 BV -->
+<div class="card">
+  <strong>▶️ Bilibili Player (BV)</strong>
+  <input id="bv" placeholder="輸入 BV 號">
+  <button onclick="play()">PLAY</button>
+  <iframe id="player"></iframe>
+</div>
+
+<!-- AI -->
+<div class="card" id="ai">
+  <strong>🤖 Cube Coach</strong>
+  <p id="advice">完成一次 solve，我會分析你的表現。</p>
+</div>
+
+</div>
+
+<script>
+/* ===== Timer ===== */
+let running=false,start=0,timerInt,moves=0;
+let inspInt,insp=15;
+let history=[];
+
+function inspection(){
+ clearInterval(inspInt);
+ insp=15;
+ inspectionEl.style.display="block";
+ inspEl.innerText=insp;
+ inspInt=setInterval(()=>{
+   insp--; inspEl.innerText=insp;
+   if(insp<=0){clearInterval(inspInt);inspectionEl.style.display="none";}
+ },1000);
+}
+
+function startStop(){
+ if(!running){
+  running=true; moves=0; start=Date.now();
+  timerInt=setInterval(()=>{
+    timerEl.innerText=((Date.now()-start)/1000).toFixed(2);
+  },20);
+ }else{
+  running=false; clearInterval(timerInt);
+  let t=(Date.now()-start)/1000;
+  history.push(t);
+  timeEl.innerText=t.toFixed(2);
+  movesEl.innerText=moves;
+  tpsEl.innerText=(moves/t).toFixed(2);
+  ai(t);
+ }
+}
+
+function reset(){
+ running=false; clearInterval(timerInt);
+ timerEl.innerText="0.00";
+}
+
+document.addEventListener("keydown",()=>{if(running)moves++;});
+
+/* ===== 百度 ===== */
+function search(){
+ baidu.src="https://m.baidu.com/s?word="+encodeURIComponent(kw.value);
+}
+
+/* ===== B站 ===== */
+function play(){
+ player.src="https://player.bilibili.com/player.html?bvid="+bv.value+"&autoplay=1";
+ player.classList.add("big");
+}
+
+/* ===== AI ===== */
+function ai(last){
+ let avg=history.reduce((a,b)=>a+b,0)/history.length;
+ let msg="穩定表現，繼續保持。";
+ if(last>avg*1.2) msg="⛔ 解速下降，建議加強 F2L 穩定度。";
+ if(last<avg*0.8) msg="🔥 解得漂亮！嘗試提高 Lookahead。";
+ advice.innerText=msg;
+}
+
+/* ===== Shortcuts ===== */
+const timerEl=document.getElementById("timer");
+const inspectionEl=document.getElementById("inspection");
+const inspEl=document.getElementById("insp");
+const timeEl=document.getElementById("time");
+const movesEl=document.getElementById("moves");
+const tpsEl=document.getElementById("tps");
+const baidu=document.getElementById("baidu");
+const player=document.getElementById("player");
+const advice=document.getElementById("advice");
+</script>
+
+</body>
+</html>
